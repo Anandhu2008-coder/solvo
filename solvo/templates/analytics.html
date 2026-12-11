@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block content %}
+<div class="page-head"><div><span class="eyebrow">STUDENT SPACE</span><h1>My Learning Analytics 📊</h1><p>See where your attention may help most. Built only from your own doubts, assessments and feedback.</p></div><a class="btn btn-light" href="{{url_for('home')}}">← Back to dashboard</a></div>
+<section class="card filters"><label>Period<select id="fPeriod"><option value="all">All time</option><option value="week">This week</option><option value="month">This month</option></select></label>
+<label>Semester<select id="fSemester"><option value="">All semesters</option></select></label>
+<label>Subject<select id="fSubject"><option value="">All subjects</option></select></label></section>
+<div id="anState" class="card"><p class="muted">Loading your analytics…</p></div>
+<div id="anBody" hidden>
+<div class="grid two"><section class="card"><h2>Subject-wise doubt distribution</h2><div id="chartPie" class="chart"></div></section>
+<section class="card"><h2>Subject comparison</h2><div id="chartBar" class="chart"></div></section></div>
+<section class="card"><h2>Subject understanding analysis</h2><p class="tiny" style="margin-bottom:10px">Understanding % combines correct MCQ answers with your own understanding feedback. The number of doubts you ask is never counted against you.</p><div class="table-scroll"><table class="tbl" id="subjTable"></table></div></section>
+<section class="card"><h2>Topic-wise analysis</h2><div id="topicGrid" class="topic-grid"></div></section>
+<section class="card gradient-card"><h2>Learning recommendations</h2><div id="recs"></div></section>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prop-types@15.8.1/prop-types.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/recharts@2.12.7/umd/Recharts.js"></script>
+<script src="{{url_for('static',filename='analytics.js')}}"></script>{% endblock %}

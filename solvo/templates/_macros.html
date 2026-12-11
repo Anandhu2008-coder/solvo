@@ -1,0 +1,6 @@
+{% macro prereq_list(items) %}
+{% if items %}<ul class="prereq">{% for p in items %}
+<li class="{{ 'ok' if p.ok else ('gap' if p.ok == false else 'assumed') }}">
+{{ '✅' if p.ok else ('⚠️' if p.ok == false else '📘') }} <b>{{ p.prerequisite }}</b>
+<small>for {{ p.for_topic }} · {{ p.status|pretty_status }}</small></li>{% endfor %}</ul>{% endif %}
+{% endmacro %}

@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block content %}
+<section class="hero"><div><span class="eyebrow">A SAFE SPACE TO LEARN</span><h1>Your doubts deserve<br><span>to be heard.</span></h1>
+<p>Ask your teachers without fear. Get syllabus-aware guidance, private responses, and encouragement for every meaningful question.</p>
+<a class="btn" href="{{url_for('register')}}">Create your account →</a> <a class="btn btn-light" href="{{url_for('login')}}">Log in</a></div>
+<div class="hero-art"><div class="bubble b1">💬 “Can you explain this again?”</div><div class="big-icon">💡</div><div class="bubble b2">✨ Every question matters</div></div></section>
+<section class="features"><article><b>🕊️ Your choice</b><p>Submit anonymously or reveal your name.</p></article><article><b>🧠 Syllabus-aware</b><p>Connect doubts to subjects, topics and teaching progress.</p></article><article><b>⭐ Meaningful rewards</b><p>Earn credits for genuine academic participation.</p></article></section>
+{% endblock %}

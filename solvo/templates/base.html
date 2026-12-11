@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SOLVO</title><link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}"></head>
+<body><nav class="nav"><a class="brand" href="/">✦ SOLVO</a><div class="nav-links">
+{% if session.get('user_id') %}<span class="nav-name">Hi, {{session.get('name')}}</span><a href="{{url_for('home')}}">Dashboard</a>{% if session.get('role')=='student' %}<a href="{{url_for('analytics_page')}}">My Learning Analytics</a>{% endif %}
+<span class="bell-wrap"><button type="button" id="bell" class="bell" aria-label="Notifications" aria-expanded="false">🔔<span id="bellCount" class="bell-count" hidden>0</span></button>
+<div id="notifPanel" class="notif-panel" hidden><div class="notif-head"><b>Notifications</b><button type="button" class="link-btn" id="notifReadAll">Mark all as read</button></div><div id="notifList" class="notif-list"><p class="muted small pad">Loading notifications…</p></div></div></span>
+<a href="{{url_for('logout')}}">Log out</a>
+{% else %}<a href="{{url_for('login')}}">Log in</a><a class="nav-cta" href="{{url_for('register')}}">Get started</a>{% endif %}</div></nav>
+{% if session.get('user_id') %}<script src="{{ url_for('static',filename='common.js') }}"></script>{% endif %}
+<main class="wrap">{% with messages=get_flashed_messages() %}{% if messages %}<div class="flash">{% for m in messages %}<p>{{m}}</p>{% endfor %}</div>{% endif %}{% endwith %}{% block content %}{% endblock %}</main>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<footer>Made for every question that deserves to be heard. 💜</footer>
+</body></html>
