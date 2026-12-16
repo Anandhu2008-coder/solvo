@@ -1,5 +1,5 @@
 """Credits, notifications and identity helpers shared by the routes. All credit maths lives here."""
-import sqlite3
+import db
 
 # ---- credit policy (one place, enforced only on the server) -------------------------------------------
 FIRST_DOUBT_CREDITS = 5        # first valid doubt of the day
@@ -41,15 +41,16 @@ def award(con, user_id, amount, reason, ref_type, ref_id, category="participatio
                    (user_id, reason, ref_type, ref_id)).fetchone():
         return 0
     used = con.execute("""SELECT COALESCE(SUM(amount),0) FROM credit_transactions
-                          WHERE user_id=? AND category=? AND date(created_at)=date('now')""",
-                       (user_id, category)).fetchone()[0]
+                          WHERE user_id=? AND category=? AND created_at>=?""",
+                       (user_id, category, db.utc_day_start_str())).fetchone()[0]
     grant = min(amount, max(0, CAPS[category] - used))
     if grant <= 0:
         return 0
     try:
-        con.execute("""INSERT INTO credit_transactions(user_id,amount,reason,ref_type,ref_id,category)
-                       VALUES(?,?,?,?,?,?)""", (user_id, grant, reason, ref_type, ref_id, category))
-    except sqlite3.IntegrityError:
+        with con.savepoint():
+            con.execute("""INSERT INTO credit_transactions(user_id,amount,reason,ref_type,ref_id,category)
+                           VALUES(?,?,?,?,?,?)""", (user_id, grant, reason, ref_type, ref_id, category))
+    except db.IntegrityError:
         return 0
     con.execute("UPDATE users SET credits=credits+? WHERE id=?", (grant, user_id))
     notify(con, user_id, "credits_awarded", f"You earned {grant} credit{'s' if grant != 1 else ''}",

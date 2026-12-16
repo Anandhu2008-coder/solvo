@@ -1,12 +1,14 @@
 from flask import (Flask, render_template, request, redirect, url_for, session, jsonify, flash,
-                   send_from_directory, abort)
+                   send_from_directory, abort, Response)
+from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import generate_password_hash, check_password_hash
-import sqlite3, os, json
-from datetime import datetime, timezone, date
+import os, json
+from datetime import datetime, timezone, date, timedelta
 from functools import wraps
 
 import ai
 import analytics
+import db as db_mod
 import media
 import services
 from services import notify, FEEDBACK_CHOICES
@@ -28,8 +30,10 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(BASE_DIR, ".env"))
 
 app = Flask(__name__)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 app.secret_key = os.environ.get("SECRET_KEY", "change-this-development-secret")
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
+                  PERMANENT_SESSION_LIFETIME=timedelta(days=30),
                   MAX_CONTENT_LENGTH=150 * 1024 * 1024)
 DB = os.environ.get("SILENT_STRUGGLE_DB", os.path.join(BASE_DIR, "silent_struggle.db"))
 UPLOAD_DIR = os.environ.get("SOLVO_UPLOAD_DIR", os.path.join(BASE_DIR, "uploads"))
@@ -43,141 +47,11 @@ EMPTY_PROGRESS_MESSAGE = ("No teaching progress has been added yet. Update your 
 
 
 def db():
-    con = sqlite3.connect(DB, timeout=10)
-    con.row_factory = sqlite3.Row
-    con.execute("PRAGMA foreign_keys = ON")
-    return con
-
-
-def ensure_column(con, table, column, ddl):
-    cols = [r["name"] for r in con.execute(f"PRAGMA table_info({table})")]
-    if column not in cols:
-        con.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+    return db_mod.connect(DB)
 
 
 def init_db():
-    with db() as con:
-        con.executescript("""
-        CREATE TABLE IF NOT EXISTS users(
-          id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,
-          email TEXT UNIQUE NOT NULL, password TEXT NOT NULL,
-          role TEXT NOT NULL CHECK(role IN ('student','teacher')), credits INTEGER DEFAULT 0
-        );
-        CREATE TABLE IF NOT EXISTS subjects(
-          id INTEGER PRIMARY KEY AUTOINCREMENT, department TEXT NOT NULL,
-          semester INTEGER NOT NULL, name TEXT NOT NULL, teacher_id INTEGER NOT NULL,
-          FOREIGN KEY(teacher_id) REFERENCES users(id)
-        );
-        CREATE TABLE IF NOT EXISTS topics(
-          id INTEGER PRIMARY KEY AUTOINCREMENT, subject_id INTEGER NOT NULL,
-          title TEXT NOT NULL, status TEXT DEFAULT '',
-          FOREIGN KEY(subject_id) REFERENCES subjects(id) ON DELETE CASCADE
-        );
-        CREATE TABLE IF NOT EXISTS doubts(
-          id INTEGER PRIMARY KEY AUTOINCREMENT, student_id INTEGER NOT NULL,
-          subject_id INTEGER NOT NULL, question TEXT NOT NULL, identity_mode TEXT NOT NULL,
-          classification TEXT NOT NULL, matched_topic TEXT, status TEXT DEFAULT 'Pending',
-          teacher_reply TEXT, credits_awarded INTEGER DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-          FOREIGN KEY(student_id) REFERENCES users(id),
-          FOREIGN KEY(subject_id) REFERENCES subjects(id)
-        );
-        CREATE TABLE IF NOT EXISTS supports(
-          id INTEGER PRIMARY KEY AUTOINCREMENT, doubt_id INTEGER NOT NULL,
-          student_id INTEGER NOT NULL, UNIQUE(doubt_id, student_id),
-          FOREIGN KEY(doubt_id) REFERENCES doubts(id) ON DELETE CASCADE
-        );
-        CREATE TABLE IF NOT EXISTS chat_messages(
-          id INTEGER PRIMARY KEY AUTOINCREMENT, student_id INTEGER NOT NULL,
-          subject_id INTEGER NOT NULL, role TEXT NOT NULL CHECK(role IN ('user','assistant')),
-          content TEXT NOT NULL, analysis TEXT, doubt_id INTEGER,
-          created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-          FOREIGN KEY(student_id) REFERENCES users(id) ON DELETE CASCADE,
-          FOREIGN KEY(subject_id) REFERENCES subjects(id) ON DELETE CASCADE
-        );
-        -- ---- v2: multimedia, responses, assessments, feedback, notifications, credit ledger, planner ----
-        CREATE TABLE IF NOT EXISTS responses(
-          id INTEGER PRIMARY KEY AUTOINCREMENT, doubt_id INTEGER NOT NULL, teacher_id INTEGER NOT NULL,
-          text TEXT DEFAULT '', status TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-          FOREIGN KEY(doubt_id) REFERENCES doubts(id) ON DELETE CASCADE
-        );
-        CREATE TABLE IF NOT EXISTS attachments(
-          id INTEGER PRIMARY KEY AUTOINCREMENT, doubt_id INTEGER, response_id INTEGER,
-          uploader_id INTEGER NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('image','audio','video')),
-          stored_name TEXT NOT NULL UNIQUE, original_name TEXT, mime TEXT, size INTEGER,
-          created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-          FOREIGN KEY(doubt_id) REFERENCES doubts(id) ON DELETE CASCADE,
-          FOREIGN KEY(response_id) REFERENCES responses(id) ON DELETE CASCADE
-        );
-        CREATE TABLE IF NOT EXISTS assessments(
-          id INTEGER PRIMARY KEY AUTOINCREMENT, teacher_id INTEGER NOT NULL, subject_id INTEGER NOT NULL,
-          unit TEXT DEFAULT '', topic_title TEXT DEFAULT '', question TEXT NOT NULL, explanation TEXT DEFAULT '',
-          deadline TEXT, audience TEXT NOT NULL DEFAULT 'askers' CHECK(audience IN ('askers','all')),
-          status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','published','closed')),
-          source TEXT NOT NULL DEFAULT 'manual', created_at TEXT DEFAULT CURRENT_TIMESTAMP, published_at TEXT,
-          FOREIGN KEY(subject_id) REFERENCES subjects(id) ON DELETE CASCADE
-        );
-        CREATE TABLE IF NOT EXISTS assessment_options(
-          id INTEGER PRIMARY KEY AUTOINCREMENT, assessment_id INTEGER NOT NULL, position INTEGER NOT NULL,
-          text TEXT NOT NULL, is_correct INTEGER NOT NULL DEFAULT 0,
-          FOREIGN KEY(assessment_id) REFERENCES assessments(id) ON DELETE CASCADE
-        );
-        CREATE TABLE IF NOT EXISTS assessment_doubts(
-          assessment_id INTEGER NOT NULL, doubt_id INTEGER NOT NULL, PRIMARY KEY(assessment_id, doubt_id),
-          FOREIGN KEY(assessment_id) REFERENCES assessments(id) ON DELETE CASCADE,
-          FOREIGN KEY(doubt_id) REFERENCES doubts(id) ON DELETE CASCADE
-        );
-        CREATE TABLE IF NOT EXISTS assessment_targets(
-          assessment_id INTEGER NOT NULL, student_id INTEGER NOT NULL, PRIMARY KEY(assessment_id, student_id),
-          FOREIGN KEY(assessment_id) REFERENCES assessments(id) ON DELETE CASCADE
-        );
-        CREATE TABLE IF NOT EXISTS attempts(
-          id INTEGER PRIMARY KEY AUTOINCREMENT, assessment_id INTEGER NOT NULL, student_id INTEGER NOT NULL,
-          option_id INTEGER NOT NULL, is_correct INTEGER NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-          UNIQUE(assessment_id, student_id),
-          FOREIGN KEY(assessment_id) REFERENCES assessments(id) ON DELETE CASCADE
-        );
-        CREATE TABLE IF NOT EXISTS understanding_feedback(
-          id INTEGER PRIMARY KEY AUTOINCREMENT, doubt_id INTEGER NOT NULL, student_id INTEGER NOT NULL,
-          choice TEXT NOT NULL CHECK(choice IN ('understood','partial','examples','clarification')),
-          created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-          FOREIGN KEY(doubt_id) REFERENCES doubts(id) ON DELETE CASCADE
-        );
-        CREATE TABLE IF NOT EXISTS clarification_requests(
-          id INTEGER PRIMARY KEY AUTOINCREMENT, doubt_id INTEGER, assessment_id INTEGER, student_id INTEGER NOT NULL,
-          source TEXT NOT NULL, message TEXT DEFAULT '', created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-          FOREIGN KEY(doubt_id) REFERENCES doubts(id) ON DELETE CASCADE,
-          FOREIGN KEY(assessment_id) REFERENCES assessments(id) ON DELETE CASCADE
-        );
-        CREATE TABLE IF NOT EXISTS notifications(
-          id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, type TEXT NOT NULL,
-          title TEXT NOT NULL, body TEXT DEFAULT '', link TEXT DEFAULT '', is_read INTEGER NOT NULL DEFAULT 0,
-          created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-          FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
-        );
-        CREATE TABLE IF NOT EXISTS credit_transactions(
-          id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, amount INTEGER NOT NULL,
-          reason TEXT NOT NULL, ref_type TEXT NOT NULL, ref_id INTEGER NOT NULL,
-          category TEXT NOT NULL DEFAULT 'participation', created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-          UNIQUE(user_id, reason, ref_type, ref_id),
-          FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
-        );
-        CREATE TABLE IF NOT EXISTS weekly_plan(
-          id INTEGER PRIMARY KEY AUTOINCREMENT, subject_id INTEGER NOT NULL, topic_id INTEGER NOT NULL,
-          plan_date TEXT NOT NULL, note TEXT DEFAULT '', created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-          FOREIGN KEY(subject_id) REFERENCES subjects(id) ON DELETE CASCADE,
-          FOREIGN KEY(topic_id) REFERENCES topics(id) ON DELETE CASCADE
-        );
-        CREATE INDEX IF NOT EXISTS idx_notif_user ON notifications(user_id, is_read, id);
-        CREATE INDEX IF NOT EXISTS idx_doubts_student ON doubts(student_id, subject_id);
-        CREATE INDEX IF NOT EXISTS idx_attach_doubt ON attachments(doubt_id);
-        CREATE INDEX IF NOT EXISTS idx_attach_resp ON attachments(response_id);
-        """)
-        # Upgrade databases created by earlier versions.
-        ensure_column(con, "subjects", "description", "TEXT DEFAULT ''")
-        ensure_column(con, "topics", "prerequisites", "TEXT DEFAULT ''")
-        ensure_column(con, "doubts", "ai_analysis", "TEXT")
-        ensure_column(con, "doubts", "source", "TEXT DEFAULT 'form'")
-        con.execute("UPDATE topics SET status='planned_later' WHERE status='planned'")
+    db_mod.init_db(DB)
 
 
 # ----------------------------------------------------------------------------- small helpers
@@ -250,10 +124,11 @@ def public_analysis(a):
 
 
 def allow_ai(con, student_id):
+    cutoff = (datetime.now(timezone.utc) - timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")
     n = con.execute("""SELECT
-        (SELECT COUNT(*) FROM chat_messages WHERE student_id=? AND role='user' AND created_at>datetime('now','-1 hour'))
-      + (SELECT COUNT(*) FROM doubts WHERE student_id=? AND source='form' AND created_at>datetime('now','-1 hour'))
-      """, (student_id, student_id)).fetchone()[0]
+        (SELECT COUNT(*) FROM chat_messages WHERE student_id=? AND role='user' AND created_at>?)
+      + (SELECT COUNT(*) FROM doubts WHERE student_id=? AND source='form' AND created_at>?)
+      """, (student_id, cutoff, student_id, cutoff)).fetchone()[0]
     return n < CHAT_LIMIT_PER_HOUR
 
 
@@ -286,8 +161,8 @@ def create_doubt(con, student_id, subject_id, question, identity, analysis, sour
     earned = 0
     if analysis["credit_eligible"]:
         n = con.execute("""SELECT COUNT(*) FROM credit_transactions WHERE user_id=? AND category='participation'
-                           AND reason IN ('doubt_first','doubt_extra') AND date(created_at)=date('now')""",
-                        (student_id,)).fetchone()[0]
+                           AND reason IN ('doubt_first','doubt_extra') AND created_at>=?""",
+                        (student_id, db_mod.utc_day_start_str())).fetchone()[0]
         reason, amount = ("doubt_first", services.FIRST_DOUBT_CREDITS) if n == 0 else ("doubt_extra", services.EXTRA_DOUBT_CREDITS)
         earned = services.award(con, student_id, amount, reason, "doubt", did)
         con.execute("UPDATE doubts SET credits_awarded=? WHERE id=?", (earned, did))
@@ -436,7 +311,7 @@ def register():
                             (name, email, generate_password_hash(password), role))
             flash("Account created. Please sign in.")
             return redirect(url_for("login"))
-        except sqlite3.IntegrityError:
+        except db_mod.IntegrityError:
             flash("That email is already registered.")
     return render_template("auth.html", mode="register")
 
@@ -449,6 +324,7 @@ def login():
                                (request.form.get("email", "").strip().lower(),)).fetchone()
         if user and check_password_hash(user["password"], request.form.get("password", "")):
             session.clear()
+            session.permanent = True
             session.update(user_id=user["id"], name=user["name"], role=user["role"])
             return redirect(url_for("home"))
         flash("Incorrect email or password.")
@@ -630,8 +506,10 @@ def add_response(con, doubt, teacher_id, text, status_key, saved):
                       (doubt["id"], teacher_id, text, DOUBT_STATUS[status_key]))
     rid = cur.lastrowid
     for m in saved:
-        con.execute("""INSERT INTO attachments(response_id,uploader_id,kind,stored_name,original_name,mime,size)
-                       VALUES(?,?,?,?,?,?,?)""", (rid, teacher_id, m["kind"], m["stored_name"], m["original_name"], m["mime"], m["size"]))
+        con.execute("""INSERT INTO attachments(response_id,uploader_id,kind,stored_name,original_name,mime,size,storage,file_data)
+                       VALUES(?,?,?,?,?,?,?,?,?)""",
+                    (rid, teacher_id, m["kind"], m["stored_name"], m["original_name"], m["mime"], m["size"],
+                     m.get("storage", "local"), m.get("file_data")))
     con.execute("UPDATE doubts SET status=?, teacher_reply=COALESCE(NULLIF(?,''),teacher_reply) WHERE id=?",
                 (DOUBT_STATUS[status_key], text, doubt["id"]))
     sid = doubt["student_id"]
@@ -666,11 +544,12 @@ def do_support(con, did, uid):
     if doubt["student_id"] == uid:
         return "own", 0
     try:
-        con.execute("INSERT INTO supports(doubt_id,student_id) VALUES(?,?)", (did, uid))
-    except sqlite3.IntegrityError:
+        with con.savepoint():
+            con.execute("INSERT INTO supports(doubt_id,student_id) VALUES(?,?)", (did, uid))
+    except db_mod.IntegrityError:
         return "dup", 0
     today = con.execute("""SELECT COUNT(*) FROM credit_transactions WHERE user_id=? AND reason='helpful'
-                           AND date(created_at)=date('now')""", (uid,)).fetchone()[0]
+                           AND created_at>=?""", (uid, db_mod.utc_day_start_str())).fetchone()[0]
     earned = 0
     if today < services.HELPFUL_PER_DAY:
         earned = services.award(con, uid, services.HELPFUL_CREDITS, "helpful", "doubt", did)
@@ -743,8 +622,10 @@ def api_submit_doubt():
             analysis = ai.analyze(subject, topics, question, use_ai=allow_ai(con, uid))
             _, earned, did = create_doubt(con, uid, sid, question, identity, analysis, "form")
             for m in saved:
-                con.execute("""INSERT INTO attachments(doubt_id,uploader_id,kind,stored_name,original_name,mime,size)
-                               VALUES(?,?,?,?,?,?,?)""", (did, uid, m["kind"], m["stored_name"], m["original_name"], m["mime"], m["size"]))
+                con.execute("""INSERT INTO attachments(doubt_id,uploader_id,kind,stored_name,original_name,mime,size,storage,file_data)
+                               VALUES(?,?,?,?,?,?,?,?,?)""",
+                            (did, uid, m["kind"], m["stored_name"], m["original_name"], m["mime"], m["size"],
+                             m.get("storage", "local"), m.get("file_data")))
             credits = services.credits_of(con, uid)
     except media.MediaError as e:
         media.cleanup(UPLOAD_DIR, saved)
@@ -768,7 +649,16 @@ def serve_file(fid):
                                    WHERE d.id=?""", (row["did"],)).fetchone()
     if not row or not owner or session["user_id"] not in (owner["student_id"], owner["teacher_id"]):
         abort(404)
-    resp = send_from_directory(UPLOAD_DIR, row["stored_name"], mimetype=row["mime"], conditional=True)
+    storage = row["storage"] if "storage" in row.keys() and row["storage"] else "local"
+    if storage == "supabase":
+        raw = media.fetch_supabase(row["stored_name"])
+        if raw is None:
+            abort(404)
+        resp = Response(raw, mimetype=row["mime"])
+    elif storage == "db" and "file_data" in row.keys() and row["file_data"] is not None:
+        resp = Response(bytes(row["file_data"]), mimetype=row["mime"])
+    else:
+        resp = send_from_directory(UPLOAD_DIR, row["stored_name"], mimetype=row["mime"], conditional=True)
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["Cache-Control"] = "private, max-age=3600"
     return resp
@@ -1182,9 +1072,10 @@ def assessment_submit(aid):
         if not opt:
             return err("Please select one of the listed answers.")
         try:
-            con.execute("INSERT INTO attempts(assessment_id,student_id,option_id,is_correct) VALUES(?,?,?,?)",
-                        (aid, uid, oid, opt["is_correct"]))
-        except sqlite3.IntegrityError:
+            with con.savepoint():
+                con.execute("INSERT INTO attempts(assessment_id,student_id,option_id,is_correct) VALUES(?,?,?,?)",
+                            (aid, uid, oid, opt["is_correct"]))
+        except db_mod.IntegrityError:
             return err("You have already submitted this assessment.", 409)
         ok = bool(opt["is_correct"])
         earned = services.award(con, uid, services.MCQ_CORRECT_CREDITS, "mcq_correct", "assessment", aid, "mcq") if ok else 0
@@ -1370,7 +1261,18 @@ def chat_clear():
     return jsonify(ok=True)
 
 
+@app.route("/healthz")
+def healthz():
+    return jsonify(ok=True, database="postgres" if db_mod.is_postgres() else "sqlite")
+
+
 init_db()
 
 if __name__ == "__main__":
-    app.run(debug=os.environ.get("FLASK_DEBUG", "1") == "1")
+    port = int(os.environ.get("PORT", 5000))
+    is_prod = bool(os.environ.get("PORT") or db_mod.is_postgres())
+    app.run(
+        host="0.0.0.0" if is_prod else "127.0.0.1",
+        port=port,
+        debug=os.environ.get("FLASK_DEBUG", "0" if is_prod else "1") == "1",
+    )
