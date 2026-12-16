@@ -2,39 +2,39 @@
 <section class="auth-wrap">
   <div class="auth card">
     <div class="auth-banner">
-      <span class="eyebrow">{{ 'JOIN SOLVO' if mode=='register' else 'WELCOME BACK' }}</span>
+      <span class="bento-tag tag-indigo">{{ 'CREATE WORKSPACE' if mode=='register' else 'WELCOME BACK' }}</span>
       <h1>{{ 'Create your account' if mode=='register' else 'Sign in to SOLVO' }}</h1>
-      <p class="muted small">{{ 'Start asking questions safely or guiding your class.' if mode=='register' else 'Pick up right where you left off.' }}</p>
+      <p class="muted small">{{ 'Join as a student or teacher in under 30 seconds.' if mode=='register' else 'Enter your credentials to open your dashboard.' }}</p>
     </div>
 
     <form method="post">
       {% if mode=='register' %}
-        <label>Your name
+        <label>Full name
           <input name="name" placeholder="e.g. Aarav Sharma" required>
         </label>
       {% endif %}
-      <label>Email
+      <label>Email address
         <input name="email" type="email" placeholder="you@college.edu" required>
       </label>
       <label>Password
         <input name="password" type="password" minlength="8" placeholder="At least 8 characters" required>
       </label>
       {% if mode=='register' %}
-        <label>Account type
+        <label>Role
           <select name="role">
             <option value="student">Student</option>
             <option value="teacher">Teacher</option>
           </select>
         </label>
       {% endif %}
-      <button class="btn btn-lg" type="submit">{{ 'Create account →' if mode=='register' else 'Log in →' }}</button>
+      <button class="btn btn-lg" type="submit">{{ 'Create account →' if mode=='register' else 'Sign in →' }}</button>
     </form>
 
     <p class="muted auth-foot">
       {% if mode=='register' %}
-        Already registered? <a href="{{url_for('login')}}">Log in</a>
+        Already have an account? <a href="{{url_for('login')}}">Sign in</a>
       {% else %}
-        New here? <a href="{{url_for('register')}}">Create an account</a>
+        New to SOLVO? <a href="{{url_for('register')}}">Create an account</a>
       {% endif %}
     </p>
   </div>

@@ -1,23 +1,25 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>SOLVO — Safe Doubt Resolution &amp; Learning Analytics</title>
+  <title>SOLVO — Doubt Resolution &amp; Learning Intelligence</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}">
 </head>
 <body class="{{ 'is-auth' if session.get('user_id') else 'is-guest' }}">
-  <div class="bg-orb orb-1" aria-hidden="true"></div>
-  <div class="bg-orb orb-2" aria-hidden="true"></div>
+  <div class="grid-bg" aria-hidden="true"></div>
+  <div class="glow glow-indigo" aria-hidden="true"></div>
+  <div class="glow glow-cyan" aria-hidden="true"></div>
 
   <header class="nav-shell">
     <nav class="nav">
       <a class="brand" href="/">
-        <span class="brand-mark" aria-hidden="true">✦</span>
+        <span class="brand-mark" aria-hidden="true">◆</span>
         <span>SOLVO</span>
+        <span class="brand-tag">BETA</span>
       </a>
       <div class="nav-links">
         {% if session.get('user_id') %}
@@ -26,9 +28,9 @@
             <span class="nav-name">{{session.get('name')}}</span>
             <span class="role-tag">{{session.get('role')|capitalize}}</span>
           </span>
-          <a class="nav-link" href="{{url_for('home')}}">Dashboard</a>
+          <a class="nav-link" href="{{url_for('home')}}">Workspace</a>
           {% if session.get('role')=='student' %}
-            <a class="nav-link" href="{{url_for('analytics_page')}}">Learning Analytics</a>
+            <a class="nav-link" href="{{url_for('analytics_page')}}">Analytics</a>
           {% endif %}
           <span class="bell-wrap">
             <button type="button" id="bell" class="bell" aria-label="Notifications" aria-expanded="false">
@@ -38,7 +40,7 @@
             <div id="notifPanel" class="notif-panel" hidden>
               <div class="notif-head">
                 <b>Notifications</b>
-                <button type="button" class="link-btn" id="notifReadAll">Mark all as read</button>
+                <button type="button" class="link-btn" id="notifReadAll">Mark all read</button>
               </div>
               <div id="notifList" class="notif-list">
                 <p class="muted small pad">Loading notifications…</p>
@@ -47,8 +49,8 @@
           </span>
           <a class="nav-link nav-logout" href="{{url_for('logout')}}">Log out</a>
         {% else %}
-          <a class="nav-link" href="{{url_for('login')}}">Log in</a>
-          <a class="nav-cta" href="{{url_for('register')}}">Get started</a>
+          <a class="nav-link" href="{{url_for('login')}}">Sign in</a>
+          <a class="nav-cta" href="{{url_for('register')}}">Get started →</a>
         {% endif %}
       </div>
     </nav>
@@ -72,7 +74,7 @@
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
   <footer class="site-footer">
-    <span>Made for every question that deserves to be heard.</span>
+    <span>SOLVO · Built for every question that deserves to be heard.</span>
   </footer>
 </body>
 </html>
