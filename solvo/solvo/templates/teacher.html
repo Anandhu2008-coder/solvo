@@ -1,0 +1,153 @@
+{% extends "base.html" %}{% block content %}
+<div class="page-head hero-head">
+  <div>
+    <span class="eyebrow">TEACHER SPACE</span>
+    <h1>Teacher dashboard</h1>
+    <p>Understand student questions, track syllabus progress, and verify understanding.</p>
+  </div>
+</div>
+
+<div class="tabs" role="tablist">
+  <button class="tab active" data-tab="inbox" type="button">📥 Doubt inbox</button>
+  <button class="tab" data-tab="assess" type="button">🧠 Concept Understanding Assessments</button>
+  <button class="tab" data-tab="syllabus" type="button">🗂️ Syllabus &amp; progress</button>
+</div>
+
+<div id="tab-inbox" class="tabpane">
+  <section class="card" id="inbox">
+    <div class="row-between">
+      <h2>📥 Doubt inbox</h2>
+      <label class="inline">Show
+        <select id="inboxFilter">
+          <option value="">All doubts</option>
+          <option value="Pending">Pending</option>
+          <option value="Follow-up">Follow-up requested</option>
+          <option value="Answered">Answered</option>
+          <option value="Needs Details">Needs details</option>
+          <option value="Resolved">Resolved</option>
+        </select>
+      </label>
+    </div>
+    <div id="inboxList"><p class="muted">Loading doubts…</p></div>
+  </section>
+</div>
+
+<div id="tab-assess" class="tabpane" hidden>
+  <section class="card">
+    <div class="row-between">
+      <h2>🧠 Concept Understanding Assessments</h2>
+      <button class="btn btn-small" id="newAssess" type="button">＋ Create assessment</button>
+    </div>
+    <p class="muted small" style="margin-top:-4px">Generated drafts appear here for your review. Students never see the correct answer before they submit.</p>
+    <div id="assessList"><p class="muted">Loading assessments…</p></div>
+  </section>
+
+  <section class="card section-gap" id="assessEditor" hidden>
+    <h2 id="aeTitle">Create assessment</h2>
+    <form id="aeForm" class="ae-form" autocomplete="off">
+      <div class="grid3">
+        <label>Subject
+          <select id="aeSubject" required>
+            <option value="">Choose a subject</option>
+            {% for s in subjects %}
+              <option value="{{s.id}}">{{s.department}} · Sem {{s.semester}} · {{s.name}}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Unit<input id="aeUnit" maxlength="100" placeholder="e.g. Unit 3"></label>
+        <label>Topic<select id="aeTopic"><option value="">Choose a subject first</option></select></label>
+      </div>
+      <label>Link to student doubts <small>(optional · names of anonymous students are never shown)</small></label>
+      <div id="aeDoubts" class="check-list"><span class="muted small">Choose a subject to see its doubts.</span></div>
+      <label>Question<textarea id="aeQuestion" rows="3" maxlength="1000" required></textarea></label>
+      <div>
+        <b class="small">Answer options</b> <small class="muted">· select the correct answer</small>
+        <div id="aeOptions" class="opt-edit"></div>
+        <button class="link-btn" type="button" id="aeAddOpt">＋ Add another option</button>
+      </div>
+      <label>Explanation <small>(shown to the student after answering)</small><textarea id="aeExplain" rows="2" maxlength="1000"></textarea></label>
+      <div class="grid3">
+        <label>Deadline <small>(optional)</small><input type="datetime-local" id="aeDeadline"></label>
+        <label>Publish to
+          <select id="aeAudience">
+            <option value="askers">Students who asked the linked doubts</option>
+            <option value="all">All students (class)</option>
+          </select>
+        </label>
+      </div>
+      <div class="btn-row">
+        <button class="btn" type="button" id="aePublish">Publish assessment</button>
+        <button class="btn btn-light" type="button" id="aeDraft">Save as draft</button>
+        <button class="btn btn-light" type="button" id="aeCancel">Cancel</button>
+      </div>
+      <p class="tiny" id="aeMsg"></p>
+    </form>
+  </section>
+</div>
+
+<div id="tab-syllabus" class="tabpane" hidden>
+  <div class="grid two">
+    <section class="card">
+      <h2>➕ Add a subject &amp; syllabus</h2>
+      <form method="post" action="{{url_for('create_subject')}}">
+        <label>Department<input name="department" value="CSE" required></label>
+        <label>Semester<input type="number" name="semester" min="1" max="12" value="3" required></label>
+        <label>Subject name<input name="name" placeholder="Data Structures" required></label>
+        <label>Course notes <small>(optional — outcomes, assumed prior courses; the AI reads this)</small><textarea name="description" rows="2" placeholder="Assumes basic C programming."></textarea></label>
+        <label>Syllabus topics <small>(one per line; optional prerequisites after “|”)</small><textarea name="topics" id="topicsText" rows="6" placeholder="Arrays&#10;Linked Lists | Arrays, Pointers&#10;Stacks and Queues | Arrays, Linked Lists&#10;Trees and Graphs | Linked Lists, Recursion" required></textarea></label>
+        <label>Or upload the syllabus as a text file <small>(.txt or .csv, one topic per line)</small><input type="file" id="syllabusFile" accept=".txt,.csv,text/plain,text/csv"></label>
+        <button class="btn">Save subject</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>🗂️ Teaching progress</h2>
+      <p class="muted small">Teaching progress starts empty. The AI uses it only to tailor its answers; it never rejects a genuine syllabus doubt because progress is missing.</p>
+      {% for s in subjects %}
+        <div class="progress-box" data-subject="{{s.id}}">
+          <h3>{{s.name}} · {{s.department}} Sem {{s.semester}}</h3>
+          <div class="progress-empty" hidden>
+            <p class="empty-msg">{{empty_message}}</p>
+            <button class="btn btn-small show-progress" type="button">Update Teaching Progress</button>
+          </div>
+          <form method="post" action="{{url_for('update_progress',sid=s.id)}}" class="progress-form">
+            <div class="progress-stats tiny"></div>
+            <div class="topic-load" data-subject="{{s.id}}">Loading topics…</div>
+            <button class="btn btn-small">Save progress</button>
+          </form>
+        </div>
+      {% else %}
+        <div class="progress-empty-static">
+          <p class="empty-msg">{{empty_message}}</p>
+          <button class="btn btn-small" type="button" id="goAddSubject">Update Teaching Progress</button>
+          <p class="tiny">Add your official syllabus first, then update progress topic by topic.</p>
+        </div>
+      {% endfor %}
+    </section>
+  </div>
+
+  <section class="card section-gap">
+    <h2>📅 Weekly teaching planner</h2>
+    <div id="planEmpty" class="empty-msg" hidden>Your weekly planner is empty. Add the topics you plan to teach this week.</div>
+    <div id="planList"></div>
+    {% if subjects %}
+      <form id="planForm" class="plan-form">
+        <label>Subject
+          <select id="planSubject" required>
+            <option value="">Choose a subject</option>
+            {% for s in subjects %}<option value="{{s.id}}">{{s.name}}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Topic<select id="planTopic" required><option value="">Choose a subject first</option></select></label>
+        <label>Date<input type="date" id="planDate" required></label>
+        <label>Note<input id="planNote" maxlength="200" placeholder="Optional"></label>
+        <button class="btn btn-small" type="submit">Add to planner</button>
+      </form>
+    {% endif %}
+  </section>
+</div>
+
+<script src="{{url_for('static',filename='teacher.js')}}"></script>
+<script src="{{url_for('static',filename='teacher_inbox.js')}}"></script>
+<script src="{{url_for('static',filename='teacher_assess.js')}}"></script>
+{% endblock %}

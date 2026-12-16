@@ -1,0 +1,78 @@
+{% extends "base.html" %}{% block content %}
+<section class="hero">
+  <div class="hero-copy">
+    <span class="eyebrow">✦ A SAFE SPACE TO LEARN</span>
+    <h1>Your doubts deserve<br><em>to be heard.</em></h1>
+    <p>Ask your teachers without hesitation. Get syllabus-aware AI guidance, private multimedia answers, and meaningful rewards for genuine curiosity.</p>
+    <div class="hero-actions">
+      <a class="btn btn-lg" href="{{url_for('register')}}">Create your account →</a>
+      <a class="btn btn-light btn-lg" href="{{url_for('login')}}">Log in</a>
+    </div>
+    <div class="hero-trust">
+      <span>🕊️ Anonymous option</span>
+      <span>🎙️ Voice &amp; photo doubts</span>
+      <span>📊 Real learning insights</span>
+    </div>
+  </div>
+
+  <div class="hero-art" aria-hidden="true">
+    <div class="preview-card">
+      <div class="preview-head">
+        <span class="preview-pill">🕊️ Anonymous · Data Structures</span>
+        <span class="preview-status">Resolved</span>
+      </div>
+      <p class="preview-q">“Why do we need a dummy head node in a linked list if we can already track <code>head</code>?”</p>
+      <div class="preview-ai">
+        <b>✦ Syllabus match:</b> Linked Lists · Prerequisites checked
+      </div>
+      <div class="preview-reply">
+        <b>Teacher reply:</b> Great question! A dummy node removes edge-case checks when inserting or deleting at index 0…
+      </div>
+    </div>
+    <div class="bubble b1">💬 “Can you explain this again?”</div>
+    <div class="bubble b2">⭐ +5 curiosity credits</div>
+  </div>
+</section>
+
+<section class="features">
+  <article class="feature-card">
+    <div class="feat-icon feat-purple">🕊️</div>
+    <b>Ask without fear</b>
+    <p>Submit doubts anonymously or with your name—your identity stays protected on anonymous questions, and credits are earned identically.</p>
+  </article>
+  <article class="feature-card">
+    <div class="feat-icon feat-teal">🧠</div>
+    <b>Syllabus-aware guidance</b>
+    <p>Every question maps directly to official subjects, topics, prerequisites, and what your teacher has already covered in class.</p>
+  </article>
+  <article class="feature-card">
+    <div class="feat-icon feat-gold">⭐</div>
+    <b>Meaningful rewards</b>
+    <p>Earn credits for genuine questions, follow-ups, supporting classmates' doubts, and concept-check assessments.</p>
+  </article>
+</section>
+
+<section class="steps-band">
+  <div class="steps-head">
+    <span class="eyebrow">HOW SOLVO WORKS</span>
+    <h2>From confusion to clarity in three steps</h2>
+  </div>
+  <div class="steps-grid">
+    <div class="step-item">
+      <span class="step-num">01</span>
+      <b>Chat or upload your doubt</b>
+      <p>Type a question, attach textbook photos or handwritten notes, or record a quick voice note.</p>
+    </div>
+    <div class="step-item">
+      <span class="step-num">02</span>
+      <b>Get guided &amp; send to your teacher</b>
+      <p>SOLVO checks prerequisites and lets you forward validated doubts anonymously or by name.</p>
+    </div>
+    <div class="step-item">
+      <span class="step-num">03</span>
+      <b>Confirm understanding &amp; track growth</b>
+      <p>Review teacher replies, answer short concept MCQs, and inspect your personal analytics.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}

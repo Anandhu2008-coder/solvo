@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SOLVO — Safe Doubt Resolution &amp; Learning Analytics</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}">
+</head>
+<body class="{{ 'is-auth' if session.get('user_id') else 'is-guest' }}">
+  <div class="bg-orb orb-1" aria-hidden="true"></div>
+  <div class="bg-orb orb-2" aria-hidden="true"></div>
+
+  <header class="nav-shell">
+    <nav class="nav">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">✦</span>
+        <span>SOLVO</span>
+      </a>
+      <div class="nav-links">
+        {% if session.get('user_id') %}
+          <span class="nav-user">
+            <span class="nav-avatar" aria-hidden="true">{{ (session.get('name') or 'U')[0]|upper }}</span>
+            <span class="nav-name">{{session.get('name')}}</span>
+            <span class="role-tag">{{session.get('role')|capitalize}}</span>
+          </span>
+          <a class="nav-link" href="{{url_for('home')}}">Dashboard</a>
+          {% if session.get('role')=='student' %}
+            <a class="nav-link" href="{{url_for('analytics_page')}}">Learning Analytics</a>
+          {% endif %}
+          <span class="bell-wrap">
+            <button type="button" id="bell" class="bell" aria-label="Notifications" aria-expanded="false">
+              <span aria-hidden="true">🔔</span>
+              <span id="bellCount" class="bell-count" hidden>0</span>
+            </button>
+            <div id="notifPanel" class="notif-panel" hidden>
+              <div class="notif-head">
+                <b>Notifications</b>
+                <button type="button" class="link-btn" id="notifReadAll">Mark all as read</button>
+              </div>
+              <div id="notifList" class="notif-list">
+                <p class="muted small pad">Loading notifications…</p>
+              </div>
+            </div>
+          </span>
+          <a class="nav-link nav-logout" href="{{url_for('logout')}}">Log out</a>
+        {% else %}
+          <a class="nav-link" href="{{url_for('login')}}">Log in</a>
+          <a class="nav-cta" href="{{url_for('register')}}">Get started</a>
+        {% endif %}
+      </div>
+    </nav>
+  </header>
+
+  {% if session.get('user_id') %}
+    <script src="{{ url_for('static',filename='common.js') }}"></script>
+  {% endif %}
+
+  <main class="wrap">
+    {% with messages=get_flashed_messages() %}
+      {% if messages %}
+        <div class="flash" role="status">
+          {% for m in messages %}<p>{{m}}</p>{% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <footer class="site-footer">
+    <span>Made for every question that deserves to be heard.</span>
+  </footer>
+</body>
+</html>

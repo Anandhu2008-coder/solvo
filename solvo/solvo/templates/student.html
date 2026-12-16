@@ -1,0 +1,130 @@
+{% extends "base.html" %}{% block content %}
+<div class="page-head hero-head">
+  <div>
+    <span class="eyebrow">STUDENT SPACE</span>
+    <h1>Your learning hub</h1>
+    <p>Ask freely, explore prerequisites, and build genuine clarity.</p>
+  </div>
+  <div class="points">
+    <small>YOUR CREDITS</small>
+    <strong>⭐ <span class="credit-val">{{credits}}</span></strong>
+  </div>
+</div>
+
+<div class="grid two">
+  <section class="card chat-card" id="chatCard" data-ai="{{ 'on' if ai_enabled else 'off' }}">
+    <div class="chat-head">
+      <h2>🤖 AI study assistant</h2>
+      <span class="mode-pill {{ 'on' if ai_enabled else 'off' }}" title="{{ ai_model if ai_enabled else 'Set ANTHROPIC_API_KEY to enable the AI tutor' }}">
+        {{ 'Claude connected' if ai_enabled else 'Offline matcher' }}
+      </span>
+    </div>
+    <label>Subject
+      <select id="subjectSelect">
+        <option value="">Choose a subject</option>
+        {% for s in subjects %}
+          <option value="{{s.id}}">{{s.department}} · Sem {{s.semester}} · {{s.name}}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <p class="muted small" style="margin:0">Chat about a doubt. The assistant checks it against the <b>official syllabus</b>, its <b>prerequisites</b> and, where your teacher has shared it, what has <b>already been taught</b> — then you can send it to your teacher.</p>
+    <div class="chat-log" id="chatLog" aria-live="polite">
+      <div class="chat-empty">Choose a subject to start chatting 👆</div>
+    </div>
+    <div class="choice small-choice">
+      <span class="tiny">Send to teacher as:</span>
+      <label><input type="radio" name="chat_identity" value="anonymous" checked> 🕊️ Anonymous</label>
+      <label><input type="radio" name="chat_identity" value="identified"> 👤 My name</label>
+    </div>
+    <div class="chat-input">
+      <textarea id="chatInput" rows="2" maxlength="1500" placeholder="Ask anything about this subject… (Enter to send, Shift+Enter for a new line)" disabled></textarea>
+      <button class="btn" id="chatSend" type="button" disabled>Send</button>
+    </div>
+    <button class="link-btn" id="chatClear" type="button" hidden>🗑️ Clear this conversation</button>
+  </section>
+
+  <div class="stack">
+    <section class="card">
+      <h2>📖 Syllabus map</h2>
+      <div id="topicInfo" class="topic-info">Choose a subject to view its syllabus topics, prerequisites and teaching progress.</div>
+    </section>
+
+    <section class="card gradient-card">
+      <h2>🌱 A little reminder</h2>
+      <p>Asking a question is a sign of curiosity, not weakness. You can ask about any topic in your syllabus, whether or not it has been taught yet.</p>
+      <div class="stat-row">
+        <div><strong>{{doubt_total}}</strong><small>Doubts submitted</small></div>
+        <div><strong class="credit-val">{{credits}}</strong><small>Total credits</small></div>
+      </div>
+      <div class="reward">🏅 First valid doubt of the day +5 · additional distinct doubt +3 · follow-up +2 · helpful participation +1 · correct assessment answer +5. Daily participation limit: 20 credits.</div>
+      <p style="margin:14px 0 0">
+        <a class="btn btn-small" href="{{url_for('analytics_page')}}">📊 Open My Learning Analytics</a>
+      </p>
+    </section>
+  </div>
+</div>
+
+<section class="card section-gap" id="assessments">
+  <h2>📝 My assessments</h2>
+  <p class="muted small" style="margin-top:-6px">Short concept checks from your teacher. Correct answers earn +5 credits; incorrect answers carry no penalty.</p>
+  <div id="assessList"><p class="muted">Loading assessments…</p></div>
+</section>
+
+<details class="card form-fold section-gap" id="doubtFold">
+  <summary>✍️ Submit a doubt directly (text, images and voice)</summary>
+  <form method="post" action="{{url_for('submit_doubt')}}" id="doubtForm" enctype="multipart/form-data">
+    <label>Subject
+      <select name="subject_id" id="formSubject" required>
+        <option value="">Choose a subject</option>
+        {% for s in subjects %}
+          <option value="{{s.id}}">{{s.department}} · Sem {{s.semester}} · {{s.name}}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Your question
+      <textarea name="question" rows="4" minlength="8" placeholder="I'm confused about..." required></textarea>
+    </label>
+    <div class="media-block">
+      <b>📷 Images <small class="muted">(optional · up to 6 · handwritten questions, textbook pages, diagrams, notes)</small></b>
+      <div id="imgPicker"></div>
+    </div>
+    <div class="media-block">
+      <b>🎙️ Voice message <small class="muted">(optional)</small></b>
+      <div id="voiceRec"></div>
+    </div>
+    <label>How should your identity appear?</label>
+    <div class="choice">
+      <label><input type="radio" name="identity_mode" value="anonymous" checked> 🕊️ Anonymous</label>
+      <label><input type="radio" name="identity_mode" value="identified"> 👤 Reveal my name</label>
+    </div>
+    <p class="tiny">Your choice controls whether your name appears to the teacher. A voice recording may still reveal who you are to your teacher. The written question is validated against the syllabus automatically.</p>
+    <div id="upWrap" hidden>
+      <progress id="upProg" max="100" value="0"></progress>
+      <span id="upText" class="tiny">Uploading…</span>
+    </div>
+    <button class="btn" type="submit" id="doubtSubmit">Check &amp; submit doubt →</button>
+  </form>
+</details>
+
+<section class="card section-gap" id="doubts">
+  <h2>📚 My doubts</h2>
+  <div id="doubtList"><p class="muted">Loading your doubts…</p></div>
+</section>
+
+<section class="card section-gap">
+  <h2>🤝 Doubts from classmates</h2>
+  <p class="muted small" style="margin-top:-6px">Choose a subject above to see questions other students have asked. If you have the same doubt, tell your teacher with one tap (+1 credit). Names are never shown.</p>
+  <div id="classDoubts"><p class="muted">Choose a subject to see classmates' doubts.</p></div>
+</section>
+
+<div class="modal" id="assessModal" hidden role="dialog" aria-modal="true" aria-labelledby="amTitle">
+  <div class="modal-box">
+    <button class="modal-x" type="button" id="amClose" aria-label="Close">✕</button>
+    <div id="amBody"></div>
+  </div>
+</div>
+
+<script src="{{url_for('static',filename='student.js')}}"></script>
+<script src="{{url_for('static',filename='chat.js')}}"></script>
+<script src="{{url_for('static',filename='student_doubts.js')}}"></script>
+{% endblock %}
